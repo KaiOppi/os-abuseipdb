@@ -3,6 +3,16 @@
 All notable changes to this project are documented here.
 The format roughly follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [0.15.0] — unreleased
+
+### Fixed
+- **Daily `/check` quota drained by early morning, which then blocked all reporting.** With pre-check enabled, every candidate IP was looked up via `/check` on every run, even if it had been checked minutes earlier. Once the (account-wide) check quota hit 0, every pre-check failed with HTTP 429 and the report was skipped — while more than half of the report quota stayed unused. `/check` answers are now **cached for 6 hours** per IP.
+- **No more hammering the API after the quota is gone.** After an HTTP 429 that signals an exhausted quota (`X-RateLimit-Remaining: 0`), the plugin pauses that endpoint (`/check` or `/report`) until AbuseIPDB's reset (`Retry-After` / `X-RateLimit-Reset`, capped at 25 h). Previously it kept calling and logged thousands of 429s per day.
+- **A per-IP 429 aborted the whole reporting run.** AbuseIPDB also answers 429 when the same IP was already reported by the same account within 15 minutes — common when several firewalls share one account and see the same attacker. The reporter treated this like an exhausted quota and stopped, so all remaining IPs of that run went unreported. Such IPs are now marked as recently reported and the run continues. Applies to both the firewall and the Suricata reporter.
+
+### Schema
+- New state tables `check_cache` and `api_backoff` (created automatically). No config change.
+
 ## [0.14.1] — 2026-10-18
 
 ### Fixed

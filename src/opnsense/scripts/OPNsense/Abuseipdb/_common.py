@@ -268,6 +268,25 @@ def get_db() -> sqlite3.Connection:
             PRIMARY KEY (ts, ip, path)
         )
     """)
+    # v0.15.0: /check result cache. Every run used to re-query /check for
+    # every candidate IP, which drained the (account-wide) check quota by
+    # early morning and then blocked all reporting via the precheck.
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS check_cache (
+            ip TEXT PRIMARY KEY,
+            ts INTEGER NOT NULL,
+            confidence INTEGER NOT NULL,
+            total_reports INTEGER NOT NULL
+        )
+    """)
+    # v0.15.0: per-endpoint backoff after HTTP 429 — no further calls to
+    # that endpoint until AbuseIPDB's quota reset.
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS api_backoff (
+            endpoint TEXT PRIMARY KEY,
+            until_ts INTEGER NOT NULL
+        )
+    """)
     # Schema migrations — additive only, never destructive.
     if not _column_exists(db, "reports", "iface"):
         db.execute("ALTER TABLE reports ADD COLUMN iface TEXT")
@@ -496,6 +515,52 @@ def die(msg: str, code: int = 1) -> None:
 def out_json(data: dict) -> None:
     sys.stdout.write(json.dumps(data))
     sys.stdout.flush()
+
+
+def api_backoff_until(db, endpoint: str) -> int:
+    """Epoch until which `endpoint` must not be called (0 = no backoff)."""
+    import time as _time
+    if db is None:
+        return 0
+    try:
+        row = db.execute("SELECT until_ts FROM api_backoff WHERE endpoint = ?",
+                         (endpoint,)).fetchone()
+    except Exception:
+        return 0
+    if row and row[0] > int(_time.time()):
+        return int(row[0])
+    return 0
+
+
+def set_api_backoff(db, endpoint: str, response) -> int:
+    """Record a backoff after HTTP 429. Prefers Retry-After (seconds), then
+    X-RateLimit-Reset (epoch), else one hour. Capped at 25 h so a bogus
+    header can never silence the plugin for longer than a quota day."""
+    import time as _time
+    now = int(_time.time())
+    until = now + 3600
+    try:
+        h = response.headers
+        ra = h.get("Retry-After")
+        rst = h.get("X-RateLimit-Reset")
+        if ra is not None and str(ra).strip().isdigit():
+            until = now + int(ra)
+        elif rst is not None and str(rst).strip().isdigit() and int(rst) > now:
+            until = int(rst)
+    except (AttributeError, ValueError):
+        pass
+    until = max(now + 60, min(until, now + 25 * 3600))
+    if db is not None:
+        try:
+            db.execute("INSERT OR REPLACE INTO api_backoff (endpoint, until_ts) VALUES (?, ?)",
+                       (endpoint, until))
+            db.commit()
+        except Exception:
+            try:
+                db.rollback()
+            except Exception:
+                pass
+    return until
 
 
 def record_quota(db, endpoint: str, response) -> None:

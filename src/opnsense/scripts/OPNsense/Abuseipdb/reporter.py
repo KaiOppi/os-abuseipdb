@@ -25,7 +25,8 @@ from _common import (API_BASE, PF_TABLE_PERMABAN, PF_TABLE_SELFCARE,
                      STATE_DIR, die, ensure_state_dir, get_config, get_db,
                      get_iface_map, get_local_networks,
                      get_wan_iface_phys_names, is_whitelisted, log,
-                     record_quota, record_whitelist_skip)
+                     api_backoff_until, record_quota,
+                     record_whitelist_skip, set_api_backoff)
 
 try:
     import requests
@@ -38,6 +39,11 @@ POSITION_FILE = os.path.join(STATE_DIR, "reporter.pos")
 # Our own rule must not trigger reports — it is the reaction to our pull,
 # not an indicator of a fresh attack.
 OUR_RULE_MARKER = "[os-abuseipdb]"
+
+# v0.15.0: how long a /check answer is reused before asking AbuseIPDB again.
+# A confidence score barely moves within hours; re-asking every run was the
+# main consumer of the daily check quota.
+CHECK_CACHE_TTL = 6 * 3600
 
 # Log line examples after the RFC-5424 header. The pf log uses different
 # column layouts for IPv4 and IPv6 — the field positions for proto/src/dst/ports
@@ -66,7 +72,26 @@ def is_private(ip_str: str) -> bool:
 def check_abuseipdb(api_key: str, ip: str, db=None) -> tuple[int | None, str]:
     """Ask AbuseIPDB what it knows about an IP. Returns (confidence, comment).
     `db` is the caller's open connection — passing it through avoids a second
-    short-lived writer fighting for the same DB file (SQLite locks)."""
+    short-lived writer fighting for the same DB file (SQLite locks).
+
+    v0.15.0: answers are cached for CHECK_CACHE_TTL, and after an HTTP 429
+    no further /check call is made until AbuseIPDB's quota reset — the old
+    behaviour re-queried every candidate on every run and kept hammering
+    the API with thousands of 429s once the account-wide quota was gone."""
+    now = int(time.time())
+    if db is not None:
+        try:
+            row = db.execute(
+                "SELECT confidence, total_reports FROM check_cache WHERE ip = ? AND ts > ?",
+                (ip, now - CHECK_CACHE_TTL),
+            ).fetchone()
+        except Exception:
+            row = None
+        if row:
+            return int(row[0]), f"{row[1]} reports, cached"
+        until = api_backoff_until(db, "check")
+        if until:
+            return None, f"check quota exhausted, paused until {time.strftime('%H:%M', time.localtime(until))}"
     try:
         r = requests.get(
             f"{API_BASE}/check",
@@ -75,12 +100,26 @@ def check_abuseipdb(api_key: str, ip: str, db=None) -> tuple[int | None, str]:
             timeout=10,
         )
         record_quota(db, "check", r)
+        if r.status_code == 429:
+            if quota_exhausted(r):
+                set_api_backoff(db, "check", r)
+            return None, "check http 429"
         if r.status_code != 200:
             return None, f"check http {r.status_code}"
         data = r.json().get("data", {})
         conf = data.get("abuseConfidenceScore")
-        return (int(conf) if conf is not None else 0,
-                f"{data.get('totalReports', 0)} reports")
+        conf = int(conf) if conf is not None else 0
+        total = int(data.get("totalReports", 0) or 0)
+        if db is not None:
+            try:
+                db.execute(
+                    "INSERT OR REPLACE INTO check_cache (ip, ts, confidence, total_reports) VALUES (?, ?, ?, ?)",
+                    (ip, now, conf, total),
+                )
+                db.execute("DELETE FROM check_cache WHERE ts < ?", (now - CHECK_CACHE_TTL,))
+            except Exception:
+                pass
+        return conf, f"{total} reports"
     except Exception as exc:
         return None, f"check failed: {exc}"
 
@@ -300,7 +339,22 @@ def selfcare_add(db, ip: str, ts: int, ttl_sec: int, categories: str, source: st
     return True
 
 
+def quota_exhausted(response) -> bool:
+    """True if a 429 means 'daily quota gone' rather than a per-IP limit
+    (e.g. /report's 'same IP once per 15 minutes', which also answers 429 —
+    common when several firewalls share one account and see the same
+    attacker). Missing header counts as exhausted."""
+    rem = response.headers.get("X-RateLimit-Remaining")
+    try:
+        return rem is None or int(rem) <= 0
+    except ValueError:
+        return True
+
+
 def submit_report(api_key: str, ip: str, categories: str, comment: str, db=None) -> tuple[bool, str, int | None]:
+    until = api_backoff_until(db, "report")
+    if until:
+        return False, f"report quota exhausted, paused until {time.strftime('%H:%M', time.localtime(until))}", 0
     try:
         r = requests.post(
             f"{API_BASE}/report",
@@ -319,7 +373,10 @@ def submit_report(api_key: str, ip: str, categories: str, comment: str, db=None)
     if r.status_code == 200:
         return True, "ok", quota_i
     if r.status_code == 429:
-        return False, "rate limited", quota_i
+        if quota_exhausted(r):
+            set_api_backoff(db, "report", r)
+            return False, "rate limited (daily quota)", quota_i
+        return False, "rate limited (IP reported <15 min ago)", quota_i
     return False, f"http {r.status_code}: {r.text[:100]}", quota_i
 
 
@@ -526,7 +583,16 @@ def main() -> int:
                         maybe_promote(db, ip, ts, permaban_threshold, permaban_window)
         else:
             log(f"report {ip} failed: {msg}")
-            if "rate limited" in msg or (quota is not None and quota == 0):
+            if "<15 min" in msg:
+                # Same IP already reported by this account within 15 min
+                # (typically another firewall sharing the key). Not a quota
+                # problem: remember it like a sent report and carry on.
+                db.execute(
+                    "INSERT OR REPLACE INTO report_dedupe (ip, last_reported_ts) VALUES (?, ?)",
+                    (ip, ts),
+                )
+                continue
+            if "quota" in msg or (quota is not None and quota == 0):
                 db.commit()
                 break
     db.commit()

@@ -410,7 +410,16 @@ def main() -> int:
                         maybe_promote(db, ip, ts, permaban_threshold, permaban_window)
         else:
             log(f"suricata report {ip} failed: {msg}")
-            if "rate limited" in msg or (quota is not None and quota == 0):
+            if "<15 min" in msg:
+                # Same IP already reported by this account within 15 min
+                # (typically another firewall sharing the key). Not a quota
+                # problem: remember it like a sent report and carry on.
+                db.execute(
+                    "INSERT OR REPLACE INTO report_dedupe (ip, last_reported_ts) VALUES (?, ?)",
+                    (ip, ts),
+                )
+                continue
+            if "quota" in msg or (quota is not None and quota == 0):
                 db.commit()
                 break
 
