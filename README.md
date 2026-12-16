@@ -15,7 +15,7 @@ OPNsense plugin for bidirectional [AbuseIPDB](https://www.abuseipdb.com) integra
 - **Dashboard widget** — live stats (blocklist size, last download, quota, reports, self-defense active/total, perma-block size, whitelist size).
 - **Fire & forget** — cron jobs are created automatically when you enable the feature (daily download, 5-minute reporter cycles, hourly self-defense cleanup, daily perma-block sweep, 5-minute hit-counter sampler).
 
-> **Status:** public beta (v0.14.1). Running in production on several OPNsense boxes (26.1 / FreeBSD 14 and 26.7 / FreeBSD 15). Looking for community testers — please open an issue or a r/opnsense reply with feedback.
+> **Status:** public beta (v0.15.0). Running in production on several OPNsense boxes (26.1 / FreeBSD 14 and 26.7 / FreeBSD 15). Looking for community testers — please open an issue or a r/opnsense reply with feedback.
 
 ## Screenshots
 
@@ -92,7 +92,7 @@ it-service-nf OPNsense plugins).
 ### Method B — direct package *(no external repository)*
 
 ```sh
-pkg add https://github.com/KaiOppi/os-abuseipdb/releases/download/v0.14.1/os-abuseipdb-0.14.1.pkg
+pkg add https://github.com/KaiOppi/os-abuseipdb/releases/download/v0.15.0/os-abuseipdb-0.15.0.pkg
 ```
 
 Since v0.11.2 the plugin self-registers on install, so this method also lands as
@@ -116,7 +116,7 @@ first:
 
 ```sh
 # Replace the version with the latest from the releases page
-pkg add -f https://github.com/KaiOppi/os-abuseipdb/releases/download/v0.14.1/os-abuseipdb-0.14.1.pkg
+pkg add -f https://github.com/KaiOppi/os-abuseipdb/releases/download/v0.15.0/os-abuseipdb-0.15.0.pkg
 ```
 
 Notes:
@@ -181,7 +181,7 @@ On save the following is created automatically:
 
 Default values:
 - `Dry-run` — **on**. Candidates are logged as "would report" but not actually submitted. Keep this on for 24h after enabling the reporter so you can verify the selected hits are real attack traffic.
-- `Pre-check IP against AbuseIPDB` — **on**. Before reporting, the candidate IP is looked up via `/api/v2/check` and skipped if nobody else has flagged it (`confidence < precheck_min_confidence`). Costs one API call per candidate, dramatically reduces false positives.
+- `Pre-check IP against AbuseIPDB` — **on**. Before reporting, the candidate IP is looked up via `/api/v2/check` and skipped if nobody else has flagged it (`confidence < precheck_min_confidence`). Costs one `/check` call per candidate, dramatically reduces false positives. Answers are cached per IP for 6 hours, and once AbuseIPDB reports the `/check` (or `/report`) quota as exhausted the plugin pauses that endpoint until the quota resets instead of retrying.
 - `Minimum hits before report` — 3 (dedupe against noise)
 - `Rate limit per IP (min)` — 15 (max one report per IP per window)
 - `Daily report quota` — 900 (below the free-tier 1000-per-day limit)
@@ -414,6 +414,7 @@ pkg remove os-abuseipdb
 - [x] Suricata IDS/IPS alerts as a reporting source, with automatic classtype→category mapping (v0.12.0, [#7](https://github.com/KaiOppi/os-abuseipdb/issues/7))
 - [x] Subnet / prefix aggregation for local defense — block a whole /64 (v6) or /24 (v4) after a wave, escalate to perma-block (v0.13.0, [#8](https://github.com/KaiOppi/os-abuseipdb/issues/8))
 - [x] CIDR ranges in the operator whitelist, manual monitoring-interface override, and a "don't re-report perma-blocked IPs" switch (v0.14.0, [#9](https://github.com/KaiOppi/os-abuseipdb/issues/9) / [#12](https://github.com/KaiOppi/os-abuseipdb/issues/12) / [#10](https://github.com/KaiOppi/os-abuseipdb/issues/10)); fixed deleting aggregated/CIDR list entries ([#11](https://github.com/KaiOppi/os-abuseipdb/issues/11))
+- [x] API-quota friendly: 6 h `/check` cache, pause until quota reset after HTTP 429, per-IP 429 no longer aborts the reporting run — matters most when several firewalls share one AbuseIPDB account (v0.15.0)
 
 **Open:**
 - [ ] Rule-to-category mapping UI (currently default categories only)
