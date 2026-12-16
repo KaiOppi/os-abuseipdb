@@ -101,6 +101,80 @@ class ServiceController extends ApiMutableServiceControllerBase
     }
 
     /**
+     * v0.16.0: OPNsense 26.7 moved the legacy firewall rule pages
+     * (Firewall: Rules: <interface>) into the optional os-firewall-legacy
+     * plugin. Rules stored in the legacy <filter> section keep working in
+     * pf, but without that plugin nobody can see them in the GUI — and the
+     * core migration assistant would copy them into the new Rules model,
+     * leaving the plugin to re-create the legacy copies on its next save.
+     * The legacy pages exist exactly when firewall_rules.php is installed.
+     */
+    private function legacyRulesUiAvailable(): bool
+    {
+        return file_exists('/usr/local/www/firewall_rules.php');
+    }
+
+    /**
+     * Rule-style status for the GUI warning: should the operator be
+     * nudged from "classic" to "automation"?
+     */
+    public function ruleStyleStatusAction()
+    {
+        $mdl = new \OPNsense\Abuseipdb\Abuseipdb();
+        $style = (string)$mdl->rules->style;
+        $last = (string)$mdl->rules->last_applied_style;
+        $manage = (string)$mdl->rules->manage === '1';
+        $legacy = $this->legacyRulesUiAvailable();
+        // Warn when block rules currently sit in the hidden legacy section,
+        // or would be placed there on the next save.
+        $warn = !$legacy && ($last === 'classic' || ($style === 'classic' && $manage));
+        return [
+            'status' => 'ok',
+            'legacy_ui' => $legacy,
+            'style' => $style,
+            'last_applied_style' => $last,
+            'manage' => $manage,
+            'warn' => $warn,
+        ];
+    }
+
+    /**
+     * One-click move of the block rules from the legacy <filter> section to
+     * the new Rules model (rules.style = automation). setup.php does the
+     * actual work: because last_applied_style is still "classic" it removes
+     * the legacy rules before creating the new ones, in the fixed order
+     * Perma-Block, Self-Defense, blacklist (#13). Never runs implicitly —
+     * only when the operator presses the button.
+     */
+    public function migrateRuleStyleAction()
+    {
+        if (!$this->request->isPost()) {
+            return ['status' => 'failed', 'message' => 'POST required'];
+        }
+        $cfg = \OPNsense\Core\Config::getInstance();
+        $cfg->lock();
+        try {
+            $mdl = new \OPNsense\Abuseipdb\Abuseipdb();
+            $mdl->rules->style = 'automation';
+            $mdl->rules->manage = '1';
+            $msgs = [];
+            foreach ($mdl->performValidation() as $msg) {
+                $msgs[] = $msg->getField() . ': ' . $msg->getMessage();
+            }
+            if (count($msgs) > 0) {
+                return ['status' => 'failed', 'message' => implode('; ', $msgs)];
+            }
+            $mdl->serializeToConfig();
+            $cfg->save();
+        } finally {
+            $cfg->unlock();
+        }
+        $backend = new Backend();
+        $output = trim($backend->configdRun('abuseipdb setup'));
+        return ['status' => 'ok', 'output' => $output];
+    }
+
+    /**
      * Return recent reports as JSON (for the Log tab in the plugin GUI).
      */
     public function reportsAction()

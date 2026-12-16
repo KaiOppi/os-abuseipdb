@@ -19,8 +19,8 @@
                 <Required>Y</Required>
                 <Default>classic</Default>
                 <OptionValues>
-                    <classic>Classic — Firewall: Rules: WAN (legacy &lt;filter&gt;)</classic>
-                    <automation>Automation — Firewall: Automation: Filter (new Rules tab)</automation>
+                    <classic>Classic — Firewall: Rules: WAN (legacy; hidden on OPNsense 26.7+ unless os-firewall-legacy is installed)</classic>
+                    <automation>Automation — Firewall: Rules (new Rules tab, recommended on 26.7+)</automation>
                     <none>None — manage block rules myself</none>
                 </OptionValues>
             </style>

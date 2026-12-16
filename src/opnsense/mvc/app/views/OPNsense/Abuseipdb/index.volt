@@ -419,12 +419,48 @@
                                 "{{ lang._('Saved and firewall updated:') }}<br><pre>" + out + "</pre>"
                             );
                             refreshStats();
+                            refreshRuleStyleWarning();
                         }
                     );
                 }
             );
         }
         $("#saveAct").click(saveAll);
+
+        function refreshRuleStyleWarning() {
+            ajaxGet("/api/abuseipdb/service/rule_style_status", {}, function(data) {
+                $("#ruleStyleWarning").toggleClass("hidden", !(data && data.warn));
+            });
+        }
+        refreshRuleStyleWarning();
+
+        $("#migrateRuleStyleAct").click(function() {
+            if (!confirm("{{ lang._('Move the plugin block rules from the legacy rule section to the new Rules tab now?') }}")) {
+                return;
+            }
+            var $btn = $(this).prop("disabled", true);
+            ajaxCall(
+                url = "/api/abuseipdb/service/migrate_rule_style",
+                sendData = {},
+                callback = function(resp) {
+                    $btn.prop("disabled", false);
+                    if (resp && resp.status === "ok") {
+                        $("#responseMsg").removeClass("hidden alert-danger").addClass("alert-info").html(
+                            "{{ lang._('Block rules moved to the new Rules tab:') }}<br><pre>" + $("<div>").text(resp.output || "").html() + "</pre>"
+                        );
+                        // reload so the Rule style dropdown shows the new value
+                        mapDataToFormUI(data_get_map).done(function() {
+                            $(".selectpicker").selectpicker("refresh");
+                            refreshRuleStyleWarning();
+                        });
+                    } else {
+                        $("#responseMsg").removeClass("hidden alert-info").addClass("alert-danger").text(
+                            "{{ lang._('Moving the block rules failed:') }} " + ((resp && resp.message) || "")
+                        );
+                    }
+                }
+            );
+        });
 
         $("#testConnectionAct").click(function(){
             ajaxCall(
@@ -754,6 +790,17 @@
        subtree for fields, so putting the id one level up still captures
        every model-path-tagged input in a single POST. #}
     <div id="general" class="tab-pane fade in active">
+        {# v0.16.0: shown only when the block rules sit (or would land) in the
+           legacy <filter> section on a system without the legacy rule pages
+           (OPNsense 26.7+ without os-firewall-legacy). #}
+        <div id="ruleStyleWarning" class="alert alert-warning hidden" role="alert" style="margin: 10px;">
+            <strong>{{ lang._('Block rules are hidden in the firewall GUI') }}</strong><br>
+            {{ lang._('This firewall no longer has the legacy rule pages (OPNsense 26.7 moved them into the optional os-firewall-legacy plugin). The plugin rule style is "Classic", so its block rules live in the legacy rule section: they still block traffic, but you cannot see them under Firewall: Rules, and the core rule migration assistant would duplicate them.') }}<br>
+            {{ lang._('Switch to the new Rules tab: the plugin removes its legacy rules and recreates them under Firewall: Rules in one step. Your own rules are not touched.') }}<br><br>
+            <button class="btn btn-primary" id="migrateRuleStyleAct" type="button">
+                <i class="fa fa-exchange fa-fw"></i> {{ lang._('Move block rules to the new Rules tab') }}
+            </button>
+        </div>
         {{ partial("layout_partials/base_form", ['fields': generalForm, 'id': 'frm_general']) }}
     </div>
     <div id="blacklist" class="tab-pane fade">

@@ -3,6 +3,19 @@
 All notable changes to this project are documented here.
 The format roughly follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [0.16.0] — unreleased
+
+### Added
+- **Warning and one-click fix when the block rules are hidden on OPNsense 26.7+.** OPNsense 26.7 moved the legacy rule pages (`Firewall: Rules: <interface>`) into the optional `os-firewall-legacy` plugin. With the *Classic* rule style the plugin's three block rules live in that legacy section: they keep blocking traffic, but without the legacy plugin they no longer show up anywhere in the GUI, and the core migration assistant would duplicate them. The plugin now detects this (legacy rule pages not installed + rules in, or headed for, the legacy section) and shows a warning on the *General* tab with a **Move block rules to the new Rules tab** button. One click switches the rule style to *Automation*, removes the legacy plugin rules and recreates them under `Firewall: Rules` in the usual order (Perma-Block, Self-Defense, blacklist). Your own rules are not touched. Nothing is changed automatically on upgrade — the move only happens when you press the button. `setup` also logs a warning line in this situation.
+- **Leftover copies from the 26.7 rule migration assistant are cleaned up.** If the assistant already copied the plugin's legacy rules into the new Rules model (once or several times), switching to *Automation* adopts the first copy per rule and removes the extra ones, so exactly one managed rule per list remains.
+- **Rule-order warning in the new Rules model.** There a rule's position is its class (floating = several interfaces, then single interface) and then its sequence; on a tie the older rule wins. The plugin rules use sequences 1–3, so `setup` now warns by name about any enabled rule of your own on the same interface(s) and class with sequence 1–3 that may match before the block rules. Your rules are not renumbered.
+
+### Changed
+- Rule-style dropdown labels: *Classic* now notes it is hidden on 26.7+ without `os-firewall-legacy`; *Automation* is labelled as the new Rules tab, recommended on 26.7+.
+
+### Schema
+- No config change (dropdown labels only, model version unchanged).
+
 ## [0.15.0] — 2026-12-16
 
 ### Fixed

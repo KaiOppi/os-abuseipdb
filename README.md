@@ -152,6 +152,8 @@ The plugin maintains three pf-table aliases — `abuseipdb_blacklist`, `abuseipd
 
 Switching styles is safe: the plugin remembers the previously-applied style and removes its rules from the old location before creating fresh ones in the new location. No orphans, no duplicates.
 
+> **OPNsense 26.7 and later:** the legacy rule pages (`Firewall: Rules: <interface>`) moved into the optional `os-firewall-legacy` plugin. *Classic* rules keep blocking, but without that plugin they are **invisible in the GUI** — and the core rule migration assistant would copy them into the new Rules tab while the plugin keeps re-creating the legacy ones. When the plugin detects this situation it shows a warning on the *General* tab with a **Move block rules to the new Rules tab** button: one click switches the style to *Automation*, removes the legacy plugin rules and recreates them under `Firewall: Rules`. Your own rules are not touched. The switch is never done automatically on upgrade.
+
 ### Blacklist
 
 Tab **Blacklist** → enable.
@@ -415,6 +417,7 @@ pkg remove os-abuseipdb
 - [x] Subnet / prefix aggregation for local defense — block a whole /64 (v6) or /24 (v4) after a wave, escalate to perma-block (v0.13.0, [#8](https://github.com/KaiOppi/os-abuseipdb/issues/8))
 - [x] CIDR ranges in the operator whitelist, manual monitoring-interface override, and a "don't re-report perma-blocked IPs" switch (v0.14.0, [#9](https://github.com/KaiOppi/os-abuseipdb/issues/9) / [#12](https://github.com/KaiOppi/os-abuseipdb/issues/12) / [#10](https://github.com/KaiOppi/os-abuseipdb/issues/10)); fixed deleting aggregated/CIDR list entries ([#11](https://github.com/KaiOppi/os-abuseipdb/issues/11))
 - [x] API-quota friendly: 6 h `/check` cache, pause until quota reset after HTTP 429, per-IP 429 no longer aborts the reporting run — matters most when several firewalls share one AbuseIPDB account (v0.15.0)
+- [x] OPNsense 26.7 legacy-rules detection: warning + one-click move of the block rules to the new Rules tab (v0.16.0)
 
 **Open:**
 - [ ] Rule-to-category mapping UI (currently default categories only)

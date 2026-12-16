@@ -74,6 +74,12 @@ $effective_style = $manage_rules ? $requested_style : "none";
 
 echo "rules: requested_style=$requested_style manage=" . ($manage_rules ? "1" : "0")
     . " last=$last_style effective=$effective_style\n";
+// v0.16.0: OPNsense 26.7 moved the legacy rule pages into os-firewall-legacy.
+// Classic rules still work in pf but are invisible in the GUI without it.
+if ($effective_style === "classic" && !file_exists("/usr/local/www/firewall_rules.php")) {
+    echo "rules: WARNING legacy rule pages not installed (OPNsense 26.7+) - classic block rules "
+        . "are active but hidden in the GUI; switch Rule style to Automation\n";
+}
 
 // Interface list for the block rule. Accept either internal identifiers
 // or friendly GUI names; map everything to the internal identifier.
@@ -357,18 +363,45 @@ function automation_find($filter_mdl, $marker) {
 }
 
 function automation_remove($filter_mdl, $marker, &$dirty_filter) {
-    [$uuid, $r] = automation_find($filter_mdl, $marker);
-    if ($uuid !== null) {
+    // v0.16.0: remove every rule carrying the marker, not just the first —
+    // the OPNsense 26.7 rule migration assistant can leave extra copies.
+    $removed = false;
+    while (true) {
+        [$uuid, $r] = automation_find($filter_mdl, $marker);
+        if ($uuid === null) {
+            break;
+        }
         $filter_mdl->rules->rule->del($uuid);
         $dirty_filter = true;
+        $removed = true;
         echo "automation: rule '$marker' removed\n";
-        return true;
     }
-    return false;
+    return $removed;
+}
+
+// v0.16.0: drop extra copies of a plugin rule (same marker), keeping $keep_uuid.
+// Copies appear when the 26.7 migration assistant copied the legacy plugin
+// rules into the new model, possibly more than once; the plugin only ever
+// manages one rule per marker, the rest would sit there unmaintained.
+function automation_dedupe($filter_mdl, $marker, $keep_uuid, &$dirty_filter) {
+    $extra = [];
+    foreach ($filter_mdl->rules->rule->iterateItems() as $uuid => $r) {
+        if ((string)$r->description === $marker && $uuid !== $keep_uuid) {
+            $extra[] = $uuid;
+        }
+    }
+    foreach ($extra as $uuid) {
+        $filter_mdl->rules->rule->del($uuid);
+        $dirty_filter = true;
+        echo "automation: duplicate of '$marker' removed\n";
+    }
 }
 
 function automation_apply($filter_mdl, $marker, $alias, $block_ifs_csv, $sequence, &$dirty_filter) {
     [$uuid, $r] = automation_find($filter_mdl, $marker);
+    if ($uuid !== null) {
+        automation_dedupe($filter_mdl, $marker, $uuid, $dirty_filter);
+    }
 
     if ($r === null) {
         $r = $filter_mdl->rules->rule->Add();
@@ -522,6 +555,29 @@ if ($effective_style === "classic") {
         [$permaban_rule_marker, $selfcare_rule_marker, $rule_marker],
         $dirty_classic
     );
+}
+
+// v0.16.0: in the new rules model a rule's position is its priority class
+// (floating = several interfaces, before single-interface rules) and then
+// its sequence; on a tie the older rule wins. The plugin uses sequences
+// 1-3, so an operator rule of the same class on a shared interface with
+// sequence 1-3 can fire before the block rules. Warn instead of renumbering
+// the operator's rules.
+if ($effective_style === "automation") {
+    $plugin_markers = [$rule_marker, $selfcare_rule_marker, $permaban_rule_marker];
+    $plugin_ifs = array_filter(explode(",", $block_ifs_csv));
+    foreach ($filter_mdl->rules->rule->iterateItems() as $uuid => $r) {
+        if (in_array((string)$r->description, $plugin_markers, true) || (string)$r->enabled !== "1") {
+            continue;
+        }
+        $ifs = array_filter(explode(",", (string)$r->interface));
+        $same_class = (count($ifs) > 1) === $is_floating;
+        if ($same_class && (int)(string)$r->sequence <= 3 && count(array_intersect($ifs, $plugin_ifs)) > 0) {
+            $d = (string)$r->description !== "" ? (string)$r->description : $uuid;
+            echo "rules: WARNING rule '$d' (sequence " . (string)$r->sequence . ") may match before the "
+                . "AbuseIPDB block rules - give it a sequence above 3\n";
+        }
+    }
 }
 
 // Persist the new "last applied style" if it actually changed.
