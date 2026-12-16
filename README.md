@@ -15,7 +15,7 @@ OPNsense plugin for bidirectional [AbuseIPDB](https://www.abuseipdb.com) integra
 - **Dashboard widget** — live stats (blocklist size, last download, quota, reports, self-defense active/total, perma-block size, whitelist size).
 - **Fire & forget** — cron jobs are created automatically when you enable the feature (daily download, 5-minute reporter cycles, hourly self-defense cleanup, daily perma-block sweep, 5-minute hit-counter sampler).
 
-> **Status:** public beta (v0.15.0). Running in production on several OPNsense boxes (26.1 / FreeBSD 14 and 26.7 / FreeBSD 15). Looking for community testers — please open an issue or a r/opnsense reply with feedback.
+> **Status:** public beta (v0.16.0). Running in production on several OPNsense boxes (26.1 / FreeBSD 14 and 26.7 / FreeBSD 15). Looking for community testers — please open an issue or a r/opnsense reply with feedback.
 
 ## Screenshots
 
@@ -92,7 +92,7 @@ it-service-nf OPNsense plugins).
 ### Method B — direct package *(no external repository)*
 
 ```sh
-pkg add https://github.com/KaiOppi/os-abuseipdb/releases/download/v0.15.0/os-abuseipdb-0.15.0.pkg
+pkg add https://github.com/KaiOppi/os-abuseipdb/releases/download/v0.16.0/os-abuseipdb-0.16.0.pkg
 ```
 
 Since v0.11.2 the plugin self-registers on install, so this method also lands as
@@ -116,7 +116,7 @@ first:
 
 ```sh
 # Replace the version with the latest from the releases page
-pkg add -f https://github.com/KaiOppi/os-abuseipdb/releases/download/v0.15.0/os-abuseipdb-0.15.0.pkg
+pkg add -f https://github.com/KaiOppi/os-abuseipdb/releases/download/v0.16.0/os-abuseipdb-0.16.0.pkg
 ```
 
 Notes:
@@ -145,8 +145,8 @@ The same tab carries a **Block rules** section that controls where and whether t
 The plugin maintains three pf-table aliases — `abuseipdb_blacklist`, `abuseipdb_selfcare`, `abuseipdb_permaban` — and (optionally) one block rule per alias. *Where* and *whether* those block rules live is up to you:
 
 - **Rule style** (dropdown):
-  - **Classic** *(default)* — rules go into the legacy `<filter><rule>` list, visible under `Firewall: Rules: WAN`. Existing installs upgrade transparently.
-  - **Automation** — rules go into the modern `OPNsense\Firewall\Filter` model, visible under `Firewall: Automation: Filter` (the new "Rules" tab). Sequence is set to `1` so plugin rules fire ahead of hand-curated ones.
+  - **Classic** *(default)* — rules go into the legacy `<filter><rule>` list, visible under `Firewall: Rules: WAN` on OPNsense up to 26.4 (on 26.7+ only with `os-firewall-legacy`, see the note below). Existing installs upgrade transparently.
+  - **Automation** — rules go into the modern `OPNsense\Firewall\Filter` model, visible under `Firewall: Rules` (26.7+) / `Firewall: Automation: Filter`. The three plugin rules use sequences 1–3 (perma-block, self-defense, blacklist) so they fire ahead of hand-curated ones; `setup` warns about own rules with sequence 1–3 on the same interface.
   - **None** — plugin keeps the aliases up to date but does not create any rules. Useful when you want full manual control over rule order in the new Rules tab.
 - **Manage block rules on save** (checkbox) — when off, the plugin removes any previously-placed rules and never touches firewall rules again. Aliases are still maintained.
 

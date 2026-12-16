@@ -3,7 +3,7 @@
 All notable changes to this project are documented here.
 The format roughly follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
-## [0.16.0] — unreleased
+## [0.16.0] — 2026-12-16
 
 ### Added
 - **Warning and one-click fix when the block rules are hidden on OPNsense 26.7+.** OPNsense 26.7 moved the legacy rule pages (`Firewall: Rules: <interface>`) into the optional `os-firewall-legacy` plugin. With the *Classic* rule style the plugin's three block rules live in that legacy section: they keep blocking traffic, but without the legacy plugin they no longer show up anywhere in the GUI, and the core migration assistant would duplicate them. The plugin now detects this (legacy rule pages not installed + rules in, or headed for, the legacy section) and shows a warning on the *General* tab with a **Move block rules to the new Rules tab** button. One click switches the rule style to *Automation*, removes the legacy plugin rules and recreates them under `Firewall: Rules` in the usual order (Perma-Block, Self-Defense, blacklist). Your own rules are not touched. Nothing is changed automatically on upgrade — the move only happens when you press the button. `setup` also logs a warning line in this situation.
