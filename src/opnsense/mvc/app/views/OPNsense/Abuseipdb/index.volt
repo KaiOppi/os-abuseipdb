@@ -4,19 +4,23 @@
  #}
 
 <style>
-    .abuseipdb-info { background: #f4f8fb; border: 1px solid #d1dde6; padding: 10px 14px; margin-bottom: 12px; border-radius: 3px; }
+    /* v0.16.2: theme-neutral colours. The old fixed light greys (#f4f8fb box,
+       #555 labels, #f4f4f4 table heads) clashed with dark themes: light box
+       around the theme's dark tables, grey-on-dark labels. Translucent
+       fills/borders and opacity-dimmed text work on light and dark alike. */
+    .abuseipdb-info { background: transparent; border: 1px solid rgba(127,127,127,.35); padding: 10px 14px; margin-bottom: 12px; border-radius: 3px; }
     .abuseipdb-info h4 { margin: 0 0 8px 0; font-size: 13px; }
-    .abuseipdb-info table { width: 100%; font-size: 12px; }
+    .abuseipdb-info table { width: 100%; font-size: 12px; background: transparent; }
     .abuseipdb-info td { padding: 2px 8px 2px 0; }
-    .abuseipdb-info td.lbl { color: #555; width: 180px; white-space: nowrap; }
-    .abuseipdb-info .ok { color: #2e7d32; font-weight: 600; }
-    .abuseipdb-info .warn { color: #c62828; font-weight: 600; }
+    .abuseipdb-info td.lbl { opacity: .75; width: 180px; white-space: nowrap; }
+    .abuseipdb-info .ok { color: #43a047; font-weight: 600; }
+    .abuseipdb-info .warn { color: #e53935; font-weight: 600; }
     #reportsTable, #selfcareTable, #permabanTable, #whitelistTable { width: 100%; font-size: 12px; }
     #reportsTable td, #reportsTable th,
     #selfcareTable td, #selfcareTable th,
     #permabanTable td, #permabanTable th,
-    #whitelistTable td, #whitelistTable th { padding: 4px 8px; border-bottom: 1px solid #eee; }
-    #reportsTable th, #selfcareTable th, #permabanTable th, #whitelistTable th { background: #f4f4f4; text-align: left; }
+    #whitelistTable td, #whitelistTable th { padding: 4px 8px; border-bottom: 1px solid rgba(127,127,127,.25); }
+    #reportsTable th, #selfcareTable th, #permabanTable th, #whitelistTable th { background: rgba(127,127,127,.15); text-align: left; }
 </style>
 
 <script>
@@ -90,7 +94,7 @@
                         var $td1 = $('<td>').css('padding','2px 10px').append($('<tt>').text('#' + s.id));
                         var $td2 = $('<td>').css({'padding':'2px 10px','white-space':'nowrap'}).text(fmtTs(s.fetched_ts));
                         var $td3 = $('<td>').css({'padding':'2px 10px','text-align':'right'}).text((s.ip_count || 0).toLocaleString());
-                        var $td4 = $('<td>').css({'padding':'2px 10px','text-align':'right','color':'#888'})
+                        var $td4 = $('<td>').css({'padding':'2px 10px','text-align':'right','opacity':'.65'})
                             .text(s.quota_remaining === null || s.quota_remaining === undefined ? '—' : s.quota_remaining);
                         $tr.append($td1, $td2, $td3, $td4);
                         $body.append($tr);
@@ -115,7 +119,7 @@
         var $t = $(targetSel).empty();
         var keys = Object.keys(dict || {}).sort(function(a,b){ return (dict[b]||0) - (dict[a]||0); });
         if (keys.length === 0) {
-            $t.append('<tr><td colspan="2" style="color:#888;padding:6px">—</td></tr>');
+            $t.append('<tr><td colspan="2" style="opacity:.65;padding:6px">—</td></tr>');
             return;
         }
         v6dict = v6dict || {};
@@ -148,7 +152,7 @@
             }
             $t.append(
                 '<tr>' +
-                '<td style="white-space:nowrap;padding-right:8px"><b>' + label + '</b> <span style="color:#888;font-size:11px">' + k + '</span></td>' +
+                '<td style="white-space:nowrap;padding-right:8px"><b>' + label + '</b> <span style="opacity:.65;font-size:11px">' + k + '</span></td>' +
                 '<td style="width:100%">' +
                 '<div style="display:flex;width:' + Math.max(totalPct, 5) + '%;min-width:30px">' + inner + '</div>' +
                 '</td></tr>'
@@ -159,7 +163,7 @@
     function renderDailyChart(targetSel, series) {
         var $t = $(targetSel).empty();
         if (!series || series.length === 0) {
-            $t.append('<tr><td style="color:#888">—</td></tr>');
+            $t.append('<tr><td style="opacity:.65">—</td></tr>');
             return;
         }
         var max = Math.max.apply(null, series.map(function(p){ return p.count; }));
@@ -187,7 +191,7 @@
             }
             if (!inner) {
                 // total == 0 — render an empty thin sliver so the row stays visible
-                inner = '<div style="background:#e0e0e0;width:100%;padding:2px 6px;font-size:11px;color:#888">0</div>';
+                inner = '<div style="background:rgba(127,127,127,.2);width:100%;padding:2px 6px;font-size:11px;opacity:.65">0</div>';
             }
             $t.append(
                 '<tr>' +
@@ -242,7 +246,7 @@
                 $("#selfcareShown").text(rows.length);
                 var tbody = $("#selfcareTable tbody").empty();
                 if (rows.length === 0) {
-                    tbody.append('<tr><td colspan="6" style="text-align:center;color:#888;padding:12px">{{ lang._("No active entries.") }}</td></tr>');
+                    tbody.append('<tr><td colspan="6" style="text-align:center;opacity:.65;padding:12px">{{ lang._("No active entries.") }}</td></tr>');
                 } else {
                     rows.forEach(function(r) {
                         var $tr = $('<tr>');
@@ -277,7 +281,7 @@
                 $("#permabanTotal").text(resp.data.total);
                 var tbody = $("#permabanTable tbody").empty();
                 if (rows.length === 0) {
-                    tbody.append('<tr><td colspan="7" style="text-align:center;color:#888;padding:12px">{{ lang._("No Perma-Block entries.") }}</td></tr>');
+                    tbody.append('<tr><td colspan="7" style="text-align:center;opacity:.65;padding:12px">{{ lang._("No Perma-Block entries.") }}</td></tr>');
                 } else {
                     rows.forEach(function(r) {
                         var $tr = $('<tr>');
@@ -288,7 +292,7 @@
                         var session = (r.current_session || 0).toLocaleString();
                         var $hitsTd = $('<td>').css('text-align', 'right').css('white-space', 'nowrap');
                         $hitsTd.append($('<b>').text(hits));
-                        $hitsTd.append($('<div>').css({color: '#888', 'font-size': '11px'})
+                        $hitsTd.append($('<div>').css({opacity: '.65', 'font-size': '11px'})
                                                   .text('seit Boot: ' + session));
                         $tr.append($hitsTd);
                         // Last-hit cell
@@ -317,7 +321,7 @@
                 $("#whitelistSkips30d").text(resp.data.skips_30d_total || 0);
                 var tbody = $("#whitelistTable tbody").empty();
                 if (rows.length === 0) {
-                    tbody.append('<tr><td colspan="5" style="text-align:center;color:#888;padding:12px">{{ lang._("No whitelist entries.") }}</td></tr>');
+                    tbody.append('<tr><td colspan="5" style="text-align:center;opacity:.65;padding:12px">{{ lang._("No whitelist entries.") }}</td></tr>');
                     return;
                 }
                 rows.forEach(function(r) {
@@ -329,7 +333,7 @@
                     // Skip-counter doubles as a remove button cell.
                     var $td = $('<td>').css('white-space','nowrap');
                     var skip = (r.skips_30d || 0).toLocaleString();
-                    $td.append($('<span>').css({color:'#888','font-size':'11px','margin-right':'8px'})
+                    $td.append($('<span>').css({opacity:'.65','font-size':'11px','margin-right':'8px'})
                                           .text(skip + ' {{ lang._("skips/30d") }}'));
                     var $rm = $('<button class="btn btn-xs btn-default whitelistRemoveBtn" title="{{ lang._('Remove from whitelist') }}"><span class="fa fa-trash"></span></button>');
                     $rm.attr('data-ip', r.ip);
@@ -350,7 +354,7 @@
                 var rows = resp.data.rows;
                 var tbody = $("#reportsTable tbody").empty();
                 if (rows.length === 0) {
-                    tbody.append('<tr><td colspan="7" style="text-align:center;color:#888;padding:12px">{{ lang._("No reports yet.") }}</td></tr>');
+                    tbody.append('<tr><td colspan="7" style="text-align:center;opacity:.65;padding:12px">{{ lang._("No reports yet.") }}</td></tr>');
                 } else {
                     rows.forEach(function(r) {
                         // Build the row with jQuery objects so .text(...) escapes
@@ -396,7 +400,7 @@
             var isFree = ($("#abuseipdb\\.blacklist\\.account_tier").val() === "free");
             $("#abuseipdb\\.blacklist\\.confidence_min, #abuseipdb\\.blacklist\\.max_ips")
                 .prop("readonly", isFree)
-                .css({"background-color": isFree ? "#eeeeee" : "",
+                .css({"background-color": isFree ? "rgba(127,127,127,.2)" : "",
                       "cursor": isFree ? "not-allowed" : ""});
         }
 
@@ -707,19 +711,19 @@
             <td>
                 <table style="width:auto;font-size:11px;border-collapse:collapse">
                     <tr>
-                        <td style="padding-right:10px;color:#555">/report</td>
+                        <td style="padding-right:10px;opacity:.8">/report</td>
                         <td><span id="stat_q_report">—</span></td>
-                        <td style="padding-left:10px;color:#888" id="stat_q_report_age"></td>
+                        <td style="padding-left:10px;opacity:.65" id="stat_q_report_age"></td>
                     </tr>
                     <tr>
-                        <td style="padding-right:10px;color:#555">/check</td>
+                        <td style="padding-right:10px;opacity:.8">/check</td>
                         <td><span id="stat_q_check">—</span></td>
-                        <td style="padding-left:10px;color:#888" id="stat_q_check_age"></td>
+                        <td style="padding-left:10px;opacity:.65" id="stat_q_check_age"></td>
                     </tr>
                     <tr>
-                        <td style="padding-right:10px;color:#555">/blacklist</td>
+                        <td style="padding-right:10px;opacity:.8">/blacklist</td>
                         <td><span id="stat_q_blacklist">—</span></td>
-                        <td style="padding-left:10px;color:#888" id="stat_q_blacklist_age"></td>
+                        <td style="padding-left:10px;opacity:.65" id="stat_q_blacklist_age"></td>
                     </tr>
                 </table>
             </td>
@@ -727,7 +731,7 @@
         <tr>
             <td class="lbl">{{ lang._('Reports today / total') }}</td>
             <td><span id="stat_reports_today">—</span> / <span id="stat_reports_total">—</span>
-                <span style="color:#888;font-size:11px;margin-left:8px">
+                <span style="opacity:.65;font-size:11px;margin-left:8px">
                     ({{ lang._('Suricata:') }} <span id="stat_reports_today_suricata">—</span> /
                     <span id="stat_reports_total_suricata">—</span>)
                 </span>
@@ -748,13 +752,13 @@
     </table>
     <div id="stat_snapshots_wrap" style="margin-top:10px; display:none">
         <details>
-            <summary style="cursor:pointer; font-size:12px; color:#555">
+            <summary style="cursor:pointer; font-size:12px; opacity:.8">
                 {{ lang._('Blacklist snapshot history') }}
                 (<span id="stat_snapshots_count">0</span>)
             </summary>
             <table style="width:auto; font-size:11px; margin-top:6px; border-collapse:collapse">
                 <thead>
-                    <tr style="background:#e7eef4">
+                    <tr style="background:rgba(127,127,127,.15)">
                         <th style="padding:3px 10px; text-align:left">ID</th>
                         <th style="padding:3px 10px; text-align:left">{{ lang._('Fetched') }}</th>
                         <th style="padding:3px 10px; text-align:right">{{ lang._('IPs') }}</th>
@@ -825,7 +829,7 @@
     <div id="suricata" class="tab-pane fade">
         {{ partial("layout_partials/base_form", ['fields': suricataForm, 'id': 'frm_suricata']) }}
         <div style="padding:0 15px 15px 15px">
-            <p style="color:#777;font-size:11px;margin-top:6px">
+            <p style="opacity:.7;font-size:11px;margin-top:6px">
                 {{ lang._('Reports attacker IPs from Suricata IDS/IPS alerts (a second source next to the firewall-log Reporter). Only inbound attacks against this host are reported — outbound traffic and LAN clients are filtered out. Enable EVE JSON logging under Services: Intrusion Detection: Administration. The shared submit-safety settings (dry-run, pre-check, per-IP rate limit, daily quota) live on the Reporter tab.') }}
             </p>
         </div>
@@ -872,10 +876,10 @@
     <div id="aggregate" class="tab-pane fade">
         {{ partial("layout_partials/base_form", ['fields': aggregateForm, 'id': 'frm_aggregate']) }}
         <div style="padding:10px 15px 15px 15px">
-            <p style="color:#555;font-size:12px;margin:0">
+            <p style="opacity:.8;font-size:12px;margin:0">
                 {{ lang._('IPv6 attacks often arrive in waves from the same prefix — an attacker rotates through addresses inside a /64. When several addresses from one prefix land in self-defense within the window, the whole prefix is blocked locally instead of chasing single addresses. After repeated waves the prefix is promoted to Perma-Block.') }}
             </p>
-            <p style="color:#777;font-size:11px;margin-top:6px">
+            <p style="opacity:.7;font-size:11px;margin-top:6px">
                 {{ lang._('Requires Self-Defense to be enabled. Reporting to AbuseIPDB stays per-IP (the API does not accept CIDR). Whitelisted IPs are protected — a prefix that would swallow a whitelisted address is never blocked. Aggregated prefixes appear as CIDR rows (source "aggregate") in the Self-Defense and Perma-Block lists.') }}
             </p>
         </div>
@@ -888,11 +892,11 @@
             </h4>
             <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
                 <div>
-                    <label style="display:block;font-size:11px;color:#555">{{ lang._('IP address') }}</label>
+                    <label style="display:block;font-size:11px;opacity:.8">{{ lang._('IP address') }}</label>
                     <input type="text" id="permaban_new_ip" placeholder="1.2.3.4" class="form-control" style="width:160px"/>
                 </div>
                 <div>
-                    <label style="display:block;font-size:11px;color:#555">{{ lang._('Note (optional)') }}</label>
+                    <label style="display:block;font-size:11px;opacity:.8">{{ lang._('Note (optional)') }}</label>
                     <input type="text" id="permaban_new_note" placeholder="{{ lang._('e.g. seen brute-forcing SSH') }}" class="form-control" style="width:280px"/>
                 </div>
                 <div>
@@ -901,7 +905,7 @@
                     </button>
                 </div>
             </div>
-            <p style="color:#777;font-size:11px;margin-top:6px">
+            <p style="opacity:.7;font-size:11px;margin-top:6px">
                 {{ lang._('Perma-Block entries are stored in the local pf table only — no AbuseIPDB report is submitted on add. The decision to publicly flag an IP stays with you.') }}
             </p>
             <h4 style="margin-top:24px">
@@ -932,7 +936,7 @@
     </div>
     <div id="whitelist" class="tab-pane fade">
         <div style="padding:10px 15px 15px 15px">
-            <p style="color:#555;font-size:12px;margin:0 0 8px 0">
+            <p style="opacity:.8;font-size:12px;margin:0 0 8px 0">
                 {{ lang._('Whitelisted IPs are never reported, blocked, permabanned, or included in the downloaded blacklist. Use this for known-good sources (your monitoring, remote-support tools, etc.) that occasionally trip the reporter. You can whitelist a whole range in CIDR notation (e.g. 2a00:20::/32 for a mobile-carrier IPv6 prefix, or 203.0.113.0/24) as well as a single address.') }}
             </p>
             <h4 style="margin-top:18px">
@@ -940,11 +944,11 @@
             </h4>
             <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
                 <div>
-                    <label style="display:block;font-size:11px;color:#555">{{ lang._('IP address') }}</label>
+                    <label style="display:block;font-size:11px;opacity:.8">{{ lang._('IP address') }}</label>
                     <input type="text" id="whitelist_new_ip" placeholder="1.2.3.4 or 2a00:20::/32" class="form-control" style="width:200px"/>
                 </div>
                 <div>
-                    <label style="display:block;font-size:11px;color:#555">{{ lang._('Note (optional)') }}</label>
+                    <label style="display:block;font-size:11px;opacity:.8">{{ lang._('Note (optional)') }}</label>
                     <input type="text" id="whitelist_new_note" placeholder="{{ lang._('e.g. PCVisit remote support') }}" class="form-control" style="width:280px"/>
                 </div>
                 <div>
@@ -953,7 +957,7 @@
                     </button>
                 </div>
             </div>
-            <p style="color:#777;font-size:11px;margin-top:6px">
+            <p style="opacity:.7;font-size:11px;margin-top:6px">
                 {{ lang._('Adding an IP that is currently blocked (self-defense or perma-block) will lift those entries automatically.') }}
             </p>
             <h4 style="margin-top:24px">
@@ -983,7 +987,7 @@
             <button class="btn btn-default btn-sm" id="refreshReportsAct">
                 <span class="fa fa-refresh"></span> {{ lang._('Refresh') }}
             </button>
-            <span id="reportsLastFetch" style="color:#666;font-size:11px;margin-left:10px"></span>
+            <span id="reportsLastFetch" style="opacity:.7;font-size:11px;margin-left:10px"></span>
         </div>
         <h4 style="margin-top:0">{{ lang._('Recent reports') }}</h4>
         <table id="reportsTable">
