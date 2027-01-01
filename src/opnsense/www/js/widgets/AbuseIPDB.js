@@ -17,8 +17,10 @@ export default class AbuseIPDB extends BaseWidget {
                     <td style="text-align:right"><b><span id="ab-count">—</span></b></td></tr>
                 <tr><td style="color:#555">${this.translations.last_download}</td>
                     <td style="text-align:right"><span id="ab-last">—</span></td></tr>
-                <tr><td style="color:#555">${this.translations.quota}</td>
-                    <td style="text-align:right"><span id="ab-quota">—</span></td></tr>
+                <tr><td style="color:#555">${this.translations.quota_report}</td>
+                    <td style="text-align:right"><span id="ab-quota-report">—</span></td></tr>
+                <tr><td style="color:#555">${this.translations.quota_check}</td>
+                    <td style="text-align:right"><span id="ab-quota-check">—</span></td></tr>
                 <tr><td style="color:#555">${this.translations.reports_today}</td>
                     <td style="text-align:right"><span id="ab-today">—</span></td></tr>
                 <tr><td style="color:#555">${this.translations.reports_total}</td>
@@ -39,6 +41,13 @@ export default class AbuseIPDB extends BaseWidget {
         return d.toLocaleString();
     }
 
+    // v0.16.1: the widget used to show the *blacklist download* quota
+    // (e.g. 83 of 100) under the label "API quota left".
+    _fmtQuota(q) {
+        if (!q || q.remaining === null || q.remaining === undefined) return '—';
+        return q.remaining.toLocaleString() + (q.limit ? ' of ' + q.limit.toLocaleString() : '');
+    }
+
     async onMarkupRendered() {
         return this.onWidgetTick();
     }
@@ -50,7 +59,8 @@ export default class AbuseIPDB extends BaseWidget {
             const d = resp.data;
             $('#ab-count', this.$widget).text((d.blocklist_ips || 0).toLocaleString());
             $('#ab-last', this.$widget).text(this._fmtTs(d.blocklist_last_update));
-            $('#ab-quota', this.$widget).text(d.quota_remaining === null ? '—' : d.quota_remaining);
+            $('#ab-quota-report', this.$widget).text(this._fmtQuota((d.quota || {}).report));
+            $('#ab-quota-check', this.$widget).text(this._fmtQuota((d.quota || {}).check));
             $('#ab-today', this.$widget).text(d.reports_today || 0);
             $('#ab-total', this.$widget).text(d.reports_total || 0);
             $('#ab-sc-active', this.$widget).text((d.selfcare_active || 0).toLocaleString());

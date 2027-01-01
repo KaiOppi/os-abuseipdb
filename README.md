@@ -12,7 +12,7 @@ OPNsense plugin for bidirectional [AbuseIPDB](https://www.abuseipdb.com) integra
 - **Configurable rule style** — choose where the plugin places its block rules: classic `Firewall: Rules: WAN` (legacy), the modern `Firewall: Automation: Filter` tab, or *None* if you'd rather craft rules yourself against the maintained aliases. Style switches auto-clean up rules in the previously-used location.
 - **Per-interface tracking** — every report, self-defense entry and perma-block hit knows which uplink it came in over; useful for multi-WAN setups (failover or load-balance) to see *where* the attack pressure lands.
 - **Statistics tab** — per-interface counters and a 14-day trend for reports and self-defense additions; helps spot which uplink is the noisier target and how the load develops over time.
-- **Dashboard widget** — live stats (blocklist size, last download, quota, reports, self-defense active/total, perma-block size, whitelist size).
+- **Dashboard widget** — live stats (blocklist size, last download, report and check quota left, reports, self-defense active/total, perma-block size, whitelist size).
 - **Fire & forget** — cron jobs are created automatically when you enable the feature (daily download, 5-minute reporter cycles, hourly self-defense cleanup, daily perma-block sweep, 5-minute hit-counter sampler).
 
 > **Status:** public beta (v0.16.0). Running in production on several OPNsense boxes (26.1 / FreeBSD 14 and 26.7 / FreeBSD 15). Looking for community testers — please open an issue or a r/opnsense reply with feedback.
@@ -334,7 +334,7 @@ The reporter writes the OPNsense interface **identifier** (`wan`, `opt1`, `opt2`
 
 ## Dashboard widget
 
-**Lobby → Dashboard → Add widget → "AbuseIPDB"** — shows blocklist size, last download time, API quota, reports today/total, and self-defense entries (active / total).
+**Lobby → Dashboard → Add widget → "AbuseIPDB"** — shows blocklist size, last download time, report and check quota left, reports today/total, and self-defense entries (active / total).
 
 ## Verification
 

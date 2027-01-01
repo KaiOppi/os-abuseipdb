@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The format roughly follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [0.16.1] — unreleased
+
+### Fixed
+- **API quota display was easy to misread.** The General tab showed `remaining / limit` (e.g. `9333 / 10000`), which reads like "9,333 used". It now says `9,333 left of 10,000 · 667 used`, the reset reads `resets in 14h`, and if the reset time has already passed since the last API answer the line says the values are outdated instead of showing a reset "5h ago".
+- **Dashboard widget showed the wrong quota.** Its "API quota left" row displayed the *blacklist download* quota (e.g. 83 of 100). It now shows two rows, report quota left and check quota left.
+
 ## [0.16.0] — 2026-12-16
 
 ### Added

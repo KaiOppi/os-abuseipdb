@@ -56,12 +56,25 @@
                 // v0.8: per-endpoint quota with last-seen freshness
                 ['report','check','blacklist'].forEach(function(ep){
                     var q = (d.quota || {})[ep] || {};
-                    var txt = (q.remaining === null || q.remaining === undefined)
-                        ? '—'
-                        : (q.remaining + (q.limit ? ' / ' + q.limit : ''));
+                    // v0.16.1: "9333 / 10000" read like "9333 used" — spell it out.
+                    var txt = '—';
+                    if (q.remaining !== null && q.remaining !== undefined) {
+                        txt = q.remaining.toLocaleString() + ' left';
+                        if (q.limit) {
+                            txt += ' of ' + q.limit.toLocaleString() + ' · '
+                                 + Math.max(0, q.limit - q.remaining).toLocaleString() + ' used';
+                        }
+                    }
                     $("#stat_q_" + ep).text(txt);
                     var age = q.last_seen ? fmtAgo(q.last_seen) : '';
-                    var reset = q.reset_ts ? fmtAgo(q.reset_ts) + ' (reset)' : '';
+                    var now = Date.now() / 1000;
+                    var reset = '';
+                    if (q.reset_ts) {
+                        // A reset in the past means the numbers predate it (the
+                        // quota has been refilled since); say so instead of "5h ago".
+                        reset = q.reset_ts > now ? 'resets ' + fmtAgo(q.reset_ts)
+                                                 : 'reset since, values outdated';
+                    }
                     $("#stat_q_" + ep + "_age").text(
                         [age && 'as of ' + age, reset].filter(Boolean).join(' · ')
                     );

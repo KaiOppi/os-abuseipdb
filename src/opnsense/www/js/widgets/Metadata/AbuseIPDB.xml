@@ -9,7 +9,8 @@
             <title>AbuseIPDB</title>
             <blocklist>Blocklist IPs</blocklist>
             <last_download>Last download</last_download>
-            <quota>API quota left</quota>
+            <quota_report>Report quota left</quota_report>
+            <quota_check>Check quota left</quota_check>
             <reports_today>Reports today</reports_today>
             <reports_total>Reports total</reports_total>
             <selfcare_active>Self-defense (active/total)</selfcare_active>
