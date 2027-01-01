@@ -3,7 +3,7 @@
 All notable changes to this project are documented here.
 The format roughly follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
-## [0.16.2] — unreleased
+## [0.16.2] — 2027-01-01
 
 ### Fixed
 - **Status box unreadable with dark themes.** The status box and tables used fixed light-theme colours (light box background, dark-grey labels, light table headers), so with a dark OPNsense theme you got a white box around the theme's dark tables and grey-on-dark labels. All fixed greys are replaced with theme-neutral values (translucent borders and fills, dimmed text via opacity); status colours OK/failed stay green/red.
